@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Property sale calculator</title>
+<meta name="description" content="Planning calculator for selling a Singapore condo: net cash profit, cash in hand, XIRR, SSD and CPF refund. Runs offline; values stay on this device.">
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="stylesheet" href="./styles.css">
+<script src="./version.js"></script>
+</head>
+<body>
+<a class="skip" href="#results">Skip to results</a>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <h1>Property sale calculator</h1>
+      <p class="sub" id="subline">—</p>
+    </div>
+    <div class="hold" id="holdBadge" aria-live="polite">—</div>
+  </div>
+</header>
+
+<div id="exampleBanner" class="banner" role="status" hidden>
+  <strong>Example values — import your scenario.</strong>
+  These are made-up numbers, not anyone's property. Tap <em>Import</em> to load your scenario file, or edit the inputs.
+</div>
+
+<div class="toolbar" role="toolbar" aria-label="Scenario">
+  <button type="button" class="btn btn-cta" id="btnImport">Import</button>
+  <button type="button" class="btn" id="btnExport">Export JSON</button>
+  <button type="button" class="btn" id="btnCsv">CSV cash flows</button>
+  <button type="button" class="btn btn-ghost" id="btnReset">Reset to example values</button>
+  <input type="file" id="fileImport" accept="application/json,.json" hidden>
+</div>
+
+<main class="layout">
+  <section id="results" class="area-headline" aria-label="Headline results">
+    <div id="errors" class="errors" role="alert" hidden></div>
+    <div class="cards" aria-live="polite">
+      <article class="card card-hero" id="cardProfit">
+        <h2>Net cash profit</h2>
+        <p class="big" id="outProfit">—</p>
+        <p class="small">Cash in hand at sale − total cash invested</p>
+      </article>
+      <article class="card" id="cardCash">
+        <h2>Cash in hand at sale</h2>
+        <p class="big" id="outCash">—</p>
+        <p class="small" id="outCashSub">After loan, costs and CPF refund</p>
+      </article>
+      <article class="card card-returns">
+        <h2>Annualised return</h2>
+        <dl class="stats">
+          <div><dt>XIRR <span class="tag">headline</span></dt><dd id="outXirr">—</dd></div>
+          <div><dt>Cash CAGR</dt><dd id="outCashCagr">—</dd></div>
+          <div><dt>Price CAGR</dt><dd id="outPriceCagr">—</dd></div>
+        </dl>
+        <p class="small">XIRR on dated monthly cash flows (cash only). Price CAGR is appreciation, not a profit rate.</p>
+      </article>
+      <div class="ssd" id="ssdChip" role="status"><span class="dot" aria-hidden="true"></span><span id="ssdText">—</span></div>
+    </div>
+    <p class="notadvice">Planning model, not tax or legal advice. Confirm OTP/S&amp;P dates with your lawyer and the Annual Value with your property-tax notice.</p>
+    <ul id="warnings" class="warnings" hidden></ul>
+  </section>
+
+  <aside id="inputs" class="area-inputs" aria-label="Inputs">
+    <form id="form" autocomplete="off" novalidate></form>
+  </aside>
+
+  <section class="area-details" aria-label="Details">
+    <article class="panel">
+      <h2>From sale price to profit</h2>
+      <div id="waterfall" class="chart"></div>
+      <p class="small">The loan repayment is shown separately: it repays borrowed money and is not a cost. The CPF refund goes back to your own CPF OA.</p>
+    </article>
+
+    <article class="panel">
+      <h2>CPF refund</h2>
+      <dl class="kv" id="cpfKv"></dl>
+      <p class="small">CPF refund returns principal plus the interest the OA would have earned anyway. It reduces cash in hand; it is not an incremental loss of wealth versus leaving the money in CPF.</p>
+    </article>
+
+    <article class="panel">
+      <h2>Value, loan and equity</h2>
+      <div class="legend"><span class="lg lg-value">Est. value</span><span class="lg lg-loan">Loan</span><span class="lg lg-equity">Equity</span></div>
+      <div id="lineChart" class="chart"></div>
+    </article>
+
+    <article class="panel">
+      <h2>Year by year</h2>
+      <div class="tablewrap"><table class="tbl" id="yearTable"></table></div>
+      <button type="button" class="btn btn-ghost" id="btnMonthly" aria-expanded="false" aria-controls="monthlyWrap">Show monthly table</button>
+      <div id="monthlyWrap" class="tablewrap" hidden><table class="tbl tbl-monthly" id="monthTable"></table><p class="monthnote">Whole dollars here; the CSV has cents and every column.</p></div>
+    </article>
+
+    <article class="panel">
+      <h2>Sensitivity to sale price</h2>
+      <div class="tablewrap"><table class="tbl" id="sensTable"></table></div>
+    </article>
+
+    <article class="panel">
+      <h2>Wealth view (secondary)</h2>
+      <dl class="kv" id="wealthKv"></dl>
+      <p class="small">Net wealth change includes CPF OA-equivalent interest. Do not read it as outperformance versus leaving CPF untouched.</p>
+    </article>
+
+    <details class="panel how" id="how">
+      <summary><h2>How this is calculated</h2></summary>
+      <div id="howBody"></div>
+    </details>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Planning model, not tax or legal advice. No accounts, no analytics: your inputs are saved only in this browser and in files you export.</p>
+  <p>Property sale calculator <span id="app-version"></span></p>
+</footer>
+
+<script src="./pwa.js"></script>
+<script type="module" src="./ui.js"></script>
+</body>
+</html>

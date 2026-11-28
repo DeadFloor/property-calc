@@ -1,0 +1,7 @@
+# Never commit real scenarios or exports
+*.scenario.json
+my-scenario*.json
+property-scenario-*.json
+property-cashflows-*.csv
+*.png.tmp
+node_modules/
