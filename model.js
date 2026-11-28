@@ -6,6 +6,7 @@ import { parseISO, addMonths, addYears, daysBetween, monthsBetween } from "./dat
 import { schedule } from "./loan.js";
 import { lumpRefund, mortgageRefund } from "./cpf.js";
 import { xirr, cagr, bisect } from "./returns.js";
+import { budget as budgetFn } from "./budget.js";
 
 /* Neutral EXAMPLE values — not anyone's real property. Import a scenario file for real figures. */
 export const EXAMPLE = Object.freeze({
@@ -58,12 +59,17 @@ export const EXAMPLE = Object.freeze({
   legalSell: 2500,
   otherSell: 0,
   mvSale: "",
+  budgetP1: 2000000,
+  budgetP2: 2500000,
+  budgetP3: 3000000,
+  budgetLtv: 75,
+  budgetLegal: 3000,
 });
 
 export const INPUT_KEYS = Object.keys(EXAMPLE);
 const TEXT_KEYS = new Set(["label", "otpBuy", "compBuy", "otpSell", "compSell", "mode1", "mode2", "occupancy", "ptTiming", "mcstFreq", "exitMode"]);
 const BOOL_KEYS = new Set(["rebate2026"]);
-const OPTIONAL_NUM = new Set(["inst1", "inst2", "cashShare2", "ptOverride", "mvSale"]);
+const OPTIONAL_NUM = new Set(["inst1", "inst2", "cashShare2", "ptOverride", "mvSale", "budgetP1", "budgetP2", "budgetP3"]);
 const ENUMS = { mode1: ["rate", "instalment"], mode2: ["rate", "instalment"], occupancy: ["oo", "noo"], ptTiming: ["jan", "anniv"], mcstFreq: ["quarterly", "monthly"], exitMode: ["psf", "price", "cagr"] };
 
 export function num(v) {
@@ -136,8 +142,8 @@ export function compute(rawInputs, over = {}) {
     p1: { mode: I.mode1, rate: z(I.rate1) / 100, instalment: z(I.inst1) },
     p2: { mode: I.mode2, rate: z(I.rate2) / 100, instalment: z(I.inst2) },
   });
-  if (L0 > 0 && I.mode1 === "instalment" && !(I.inst1 > 0)) warnings.push("Years-before-repricing instalment is blank — enter it or switch to rate.");
-  if (L0 > 0 && I.mode2 === "instalment" && !(I.inst2 > 0) && N > repriceMonth) warnings.push("Repriced instalment is blank — enter it or switch to rate.");
+  if (L0 > 0 && I.mode1 === "instalment" && !(I.inst1 > 0)) warnings.push("The monthly instalment before the rate changes is blank — enter it or switch to a rate.");
+  if (L0 > 0 && I.mode2 === "instalment" && !(I.inst2 > 0) && N > repriceMonth) warnings.push("The monthly instalment after the rate changes is blank — enter it or switch to a rate.");
   const balN = N > 0 ? sch.rows[N - 1].closing : L0;
   const rateAtSale = N + 1 <= repriceMonth ? sch.r1 : sch.r2;
   const L1 = balN + balN * z(rateAtSale) * stubDays / 365; // accrued interest for a part-month stub
@@ -160,7 +166,7 @@ export function compute(rawInputs, over = {}) {
     const date = addMonths(buy, m);
     const share = m <= repriceMonth ? cs1 : cs2;
     const cashMtg = Math.min(share, r.instalment);
-    if (share > r.instalment + 0.005 && r.instalment > 0 && !shortfallWarned) { shortfallWarned = true; warnings.push("Cash share is more than the instalment; capped at the instalment."); }
+    if (share > r.instalment + 0.005 && r.instalment > 0 && !shortfallWarned) { shortfallWarned = true; warnings.push("The cash paid per instalment is more than the instalment itself; it is capped at the instalment."); }
     const cpfMtg = r.instalment - cashMtg;
     let mcst = 0;
     if (I.mcstFreq === "monthly") mcst = z(I.mcst);
@@ -229,17 +235,30 @@ export function compute(rawInputs, over = {}) {
   if (N === 0 && !stub) flows.push({ date: sell, amount: cashInHand, what: "Cash in hand at sale" });
   const XIRR = xirr(flows);
 
+  const components = [
+    { key: "cashDP", label: "Cash towards the purchase price", amount: z(I.cashDP) },
+    { key: "bsdCash", label: "Buyer's Stamp Duty paid in cash", amount: z(I.bsdCash) },
+    { key: "absdCash", label: "Additional Buyer's Stamp Duty paid in cash", amount: z(I.absdCash) },
+    { key: "legalBuy", label: "Legal fees when buying", amount: z(I.legalBuy) },
+    { key: "reno", label: "Renovation and furniture", amount: z(I.reno) },
+    { key: "otherBuy", label: "Other purchase costs", amount: z(I.otherBuy) },
+    { key: "cashMtg", label: "Mortgage instalments paid in cash (whole hold, interest included)", amount: tot.cashMtg },
+    { key: "mcst", label: "Maintenance fees", amount: tot.mcst },
+    { key: "tax", label: "Property tax", amount: tot.tax },
+    { key: "other", label: "Other holding costs", amount: tot.other },
+    { key: "rent", label: "Less: rent received", amount: -tot.rent },
+  ];
   const endingWealth = cashInHand + cpfRefund;
   const capitalDeployed = totalCash + cpfPrincipal;
 
   // ---- checks
   const bsdCalc = bsd(Math.max(P0, 0));
   const bsdEntered = z(I.bsdCash) + z(I.bsdCpf);
-  if (Math.abs(bsdEntered - bsdCalc) >= 1) warnings.push(`Entered BSD (S$${fmt0(bsdEntered)}) differs from the IRAS tier formula (S$${fmt0(bsdCalc)}).`);
+  if (Math.abs(bsdEntered - bsdCalc) >= 1) warnings.push(`Buyer\'s Stamp Duty entered (S$${fmt0(bsdEntered)}) differs from the IRAS tier calculation (S$${fmt0(bsdCalc)}).`);
   const fundingGap = z(I.cashDP) + z(I.cpfDP) + L0 - P0;
-  if (Math.abs(fundingGap) >= 1) warnings.push(`Cash + CPF + loan towards the price is S$${fmt0(Math.abs(fundingGap))} ${fundingGap > 0 ? "more" : "less"} than the purchase price. Check that "cash towards price" excludes fees.`);
-  if (L0 > 0 && N > 0 && sch.rows[N - 1].closing <= 0) warnings.push("Loan is fully repaid before the sale.");
-  if (P1 <= 0) warnings.push("Sale price is 0 or less.");
+  if (Math.abs(fundingGap) >= 1) warnings.push(`Cash + CPF + loan towards the price is S$${fmt0(Math.abs(fundingGap))} ${fundingGap > 0 ? "more" : "less"} than the purchase price. Check that “cash towards the price” leaves out stamp duty, legal fees and renovation.`);
+  if (L0 > 0 && N > 0 && sch.rows[N - 1].closing <= 0) warnings.push("The loan is fully repaid before the sale.");
+  if (P1 <= 0) warnings.push("The sale price is 0 or less.");
 
   return {
     ok: true, errors, warnings, inputs: I,
@@ -257,6 +276,7 @@ export function compute(rawInputs, over = {}) {
     endingWealth, capitalDeployed, netWealthChange: endingWealth - capitalDeployed,
     equityCagr: cagr(endingWealth, capitalDeployed, n),
     bsdCalc, bsdEntered, fundingGap,
+    components, budget: budgetFn(cashInHand + cpfRefund, I),
     months, stub, flows,
   };
 }
@@ -313,7 +333,7 @@ export function fromScenario(obj) {
 
 /* CSV of monthly cash flows. */
 export function toCSV(res) {
-  const head = ["Month", "Date", "Opening loan", "Rate %", "Instalment", "Interest", "Principal", "Closing loan", "Cash mortgage", "CPF mortgage", "MCST", "Property tax", "Other holding", "Net rent", "Cash flow (XIRR)", "Est. value", "Equity"];
+  const head = ["Month", "Date", "Loan at start of month (S$)", "Interest rate (% a year)", "Instalment (S$)", "Interest part (S$)", "Loan repaid part (S$)", "Loan at end of month (S$)", "Mortgage paid in cash (S$)", "Mortgage paid from CPF (S$)", "Maintenance fees (S$)", "Property tax (S$)", "Other holding costs (S$)", "Rent received (S$)", "Your cash flow (S$, negative = you pay)", "Estimated property value (S$)", "Equity = value minus loan (S$)"];
   const f = (x) => (typeof x === "number" ? (Math.round(x * 100) / 100).toFixed(2) : x);
   const iso = (d) => d.toISOString().slice(0, 10);
   const lines = [head.join(",")];

@@ -26,43 +26,49 @@
 
 <div id="exampleBanner" class="banner" role="status" hidden>
   <strong>Example values — import your scenario.</strong>
-  These are made-up numbers, not anyone's property. Tap <em>Import</em> to load your scenario file, or edit the inputs.
+  These are made-up numbers, not anyone's property. Tap <em>Load scenario file</em> to bring in your own figures, or edit the inputs.
 </div>
 
 <div class="toolbar" role="toolbar" aria-label="Scenario">
-  <button type="button" class="btn btn-cta" id="btnImport">Import</button>
-  <button type="button" class="btn" id="btnExport">Export JSON</button>
-  <button type="button" class="btn" id="btnCsv">CSV cash flows</button>
+  <button type="button" class="btn btn-cta" id="btnImport">Load scenario file</button>
+  <button type="button" class="btn" id="btnExport">Save scenario file</button>
+  <button type="button" class="btn" id="btnCsv">Download monthly cash flows</button>
   <button type="button" class="btn btn-ghost" id="btnReset">Reset to example values</button>
   <input type="file" id="fileImport" accept="application/json,.json" hidden>
 </div>
+<p class="toolnote">A scenario file holds all your inputs. The monthly cash-flow download opens in Excel or Google Sheets.<br>Short forms used here: S$ = Singapore dollars · CPF = Central Provident Fund · IRAS = Singapore's tax authority · GST = goods and services tax · sq ft = square feet.</p>
 
 <main class="layout">
   <section id="results" class="area-headline" aria-label="Headline results">
     <div id="errors" class="errors" role="alert" hidden></div>
     <div class="cards" aria-live="polite">
       <article class="card card-hero" id="cardProfit">
-        <h2>Net cash profit</h2>
+        <h2 data-info="profit">Net cash profit</h2>
         <p class="big" id="outProfit">—</p>
         <p class="small">Cash in hand at sale − total cash invested</p>
       </article>
       <article class="card" id="cardCash">
-        <h2>Cash in hand at sale</h2>
+        <h2 data-info="cashInHand">Cash in hand at sale</h2>
         <p class="big" id="outCash">—</p>
         <p class="small" id="outCashSub">After loan, costs and CPF refund</p>
       </article>
-      <article class="card card-returns">
-        <h2>Annualised return</h2>
+      <article class="card card-returns" id="cardReturns">
+        <h2 data-info="returns">Yearly returns</h2>
         <dl class="stats">
-          <div><dt>XIRR <span class="tag">headline</span></dt><dd id="outXirr">—</dd></div>
-          <div><dt>Cash CAGR</dt><dd id="outCashCagr">—</dd></div>
-          <div><dt>Price CAGR</dt><dd id="outPriceCagr">—</dd></div>
+          <div class="stat stat-main" data-host><dt data-info="cashReturn">Yearly return on your cash (compounded) <span class="tag">headline</span></dt><dd id="outCashCagr">—</dd></div>
+          <div class="stat" data-host><dt data-info="xirr">Yearly return on your cash, timing-adjusted</dt><dd id="outXirr">—</dd></div>
+          <div class="stat" data-host><dt data-info="simpleAvg">Simple average per year (your original sheet's method)</dt><dd id="outSimple">—</dd></div>
+          <div class="stat" data-host><dt data-info="priceRise">Average yearly rise in property price</dt><dd id="outPriceCagr">—</dd></div>
         </dl>
-        <p class="small">XIRR on dated monthly cash flows (cash only). Price CAGR is appreciation, not a profit rate.</p>
+        <p class="small" id="returnsNote">Based on cash only. CPF money is not counted as cash you put in.</p>
+        <details class="inner how-returns" id="returnsHow">
+          <summary><span data-info="returnsHow">How this is calculated</span></summary>
+          <div id="returnsHowBody"></div>
+        </details>
       </article>
-      <div class="ssd" id="ssdChip" role="status"><span class="dot" aria-hidden="true"></span><span id="ssdText">—</span></div>
+      <div class="ssd" id="ssdChip" role="status"><span class="dot" aria-hidden="true"></span><span id="ssdText">—</span><span class="ssdinfo" data-info="ssdChip" data-name="Seller's Stamp Duty status"></span></div>
     </div>
-    <p class="notadvice">Planning model, not tax or legal advice. Confirm OTP/S&amp;P dates with your lawyer and the Annual Value with your property-tax notice.</p>
+    <p class="notadvice">Planning model, not tax or legal advice. Confirm the option date / Sale &amp; Purchase dates with your lawyer and the Annual Value with your property tax bill.</p>
     <ul id="warnings" class="warnings" hidden></ul>
   </section>
 
@@ -72,43 +78,55 @@
 
   <section class="area-details" aria-label="Details">
     <article class="panel">
-      <h2>From sale price to profit</h2>
+      <h2 data-info="waterfall">From sale price to profit</h2>
       <div id="waterfall" class="chart"></div>
-      <p class="small">The loan repayment is shown separately: it repays borrowed money and is not a cost. The CPF refund goes back to your own CPF OA.</p>
+      <p class="small">The loan repayment is shown separately: it repays borrowed money and is not a cost. The CPF refund goes back to your own CPF Ordinary Account.</p>
     </article>
 
     <article class="panel">
-      <h2>CPF refund</h2>
+      <h2 data-info="cpfRefund">Central Provident Fund (CPF) refund</h2>
       <dl class="kv" id="cpfKv"></dl>
-      <p class="small">CPF refund returns principal plus the interest the OA would have earned anyway. It reduces cash in hand; it is not an incremental loss of wealth versus leaving the money in CPF.</p>
+      <p class="small">The refund returns your CPF money plus the interest it would have earned anyway. It reduces cash in hand; it is not an extra loss compared with leaving the money in CPF.</p>
     </article>
 
     <article class="panel">
-      <h2>Value, loan and equity</h2>
-      <div class="legend"><span class="lg lg-value">Est. value</span><span class="lg lg-loan">Loan</span><span class="lg lg-equity">Equity</span></div>
+      <h2 data-info="lineChart">Property value, loan and equity</h2>
+      <div class="legend"><span class="lg lg-value">Estimated value</span><span class="lg lg-loan">Loan left</span><span class="lg lg-equity">Equity (value − loan)</span></div>
       <div id="lineChart" class="chart"></div>
     </article>
 
     <article class="panel">
-      <h2>Year by year</h2>
+      <h2 data-info="yearly">Year by year</h2>
       <div class="tablewrap"><table class="tbl" id="yearTable"></table></div>
       <button type="button" class="btn btn-ghost" id="btnMonthly" aria-expanded="false" aria-controls="monthlyWrap">Show monthly table</button>
-      <div id="monthlyWrap" class="tablewrap" hidden><table class="tbl tbl-monthly" id="monthTable"></table><p class="monthnote">Whole dollars here; the CSV has cents and every column.</p></div>
+      <div id="monthlyWrap" class="tablewrap" hidden><table class="tbl tbl-monthly" id="monthTable"></table><p class="monthnote">Whole dollars here; the download has cents and every column.</p></div>
     </article>
 
     <article class="panel">
-      <h2>Sensitivity to sale price</h2>
+      <h2 data-info="sensitivity">If the sale price is different</h2>
       <div class="tablewrap"><table class="tbl" id="sensTable"></table></div>
     </article>
 
+    <article class="panel" id="budgetPanel">
+      <h2 data-info="budget">Budget for your next home</h2>
+      <p class="small budget-funds" id="budgetFunds"></p>
+      <div id="budgetCards" class="bcards"></div>
+      <div class="bmax" id="budgetMax"></div>
+      <ul class="budget-notes">
+        <li>Buying before you sell may trigger Additional Buyer's Stamp Duty (ABSD), which is <strong>not</strong> modelled here.</li>
+        <li id="bsdAsOf">Buyer's Stamp Duty rates are as of the IRAS page (Singapore's tax authority), checked 28 Nov 2026 — residential rates for purchases on or after 15 Feb 2023.</li>
+        <li>This is a rough planning guide, not financial advice. A bank decides how much it will lend you.</li>
+      </ul>
+    </article>
+
     <article class="panel">
-      <h2>Wealth view (secondary)</h2>
+      <h2 data-info="wealth">Wealth view (secondary)</h2>
       <dl class="kv" id="wealthKv"></dl>
-      <p class="small">Net wealth change includes CPF OA-equivalent interest. Do not read it as outperformance versus leaving CPF untouched.</p>
+      <p class="small">Net wealth change includes the interest your CPF would have earned anyway. Do not read it as beating the option of leaving CPF alone.</p>
     </article>
 
     <details class="panel how" id="how">
-      <summary><h2>How this is calculated</h2></summary>
+      <summary><h2><span data-info="how">How the whole model works</span></h2></summary>
       <div id="howBody"></div>
     </details>
   </section>

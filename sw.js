@@ -3,7 +3,7 @@ importScripts("./version.js");
 const CACHE = "propcalc-" + self.APP_VERSION;
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./version.js", "./pwa.js", "./manifest.webmanifest",
-  "./ui.js", "./model.js", "./rates.js", "./dates.js", "./loan.js", "./cpf.js", "./returns.js", "./charts.js",
+  "./ui.js", "./text.js", "./budget.js", "./model.js", "./rates.js", "./dates.js", "./loan.js", "./cpf.js", "./returns.js", "./charts.js",
   "./fonts/IBMPlexSans-Variable.ttf", "./fonts/IBMPlexMono-Regular.ttf", "./fonts/IBMPlexMono-SemiBold.ttf",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png", "./icons/favicon-32.png",
 ];

@@ -5,7 +5,10 @@
    ============================================================================= */
 
 /* Buyer's Stamp Duty, residential — effective on/after 15 Feb 2023.
-   Each tier: [band width in S$, rate]. Last band is open-ended. Result rounded DOWN to S$1. */
+   Each tier: [band width in S$, rate]. Last band is open-ended. Result rounded DOWN to S$1, minimum S$1.
+   Verified against IRAS on 28 Nov 2026 (rates "On or after 15 Feb 2023", residential column:
+   first 180k 1%, next 180k 2%, next 640k 3%, next 500k 4%, next 1.5m 5%, remaining 6%):
+   https://www.iras.gov.sg/taxes/stamp-duty/for-property/buying-or-acquiring-property/buyer's-stamp-duty-(bsd) */
 export const BSD_RESIDENTIAL = {
   effective: "2023-02-15",
   tiers: [
@@ -72,7 +75,8 @@ export function tiered(amount, tiers) {
 const intDown = (x) => Math.floor(x + 1e-7);
 
 export function bsd(price) {
-  return intDown(tiered(price, BSD_RESIDENTIAL.tiers));
+  if (!(price > 0)) return 0;
+  return Math.max(1, intDown(tiered(price, BSD_RESIDENTIAL.tiers)));
 }
 
 export function propertyTax(av, occupancy) {

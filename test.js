@@ -9,6 +9,8 @@ import { bsd, propertyTax, ssdRate, ssdAmount } from "./rates.js";
 import { parseISO, addMonths, addYears, monthsBetween } from "./dates.js";
 import { pmt, balanceAfter, rateFromPayment, schedule } from "./loan.js";
 import { xirr, cagr } from "./returns.js";
+import { budgetFor, maxAffordable, sheetStyleMax, budget as budgetOf } from "./budget.js";
+import { INFO } from "./text.js";
 import { EXAMPLE, compute, breakEven, sensitivity, yearly, toScenario, fromScenario, toCSV } from "./model.js";
 
 let pass = 0, fail = 0, skipped = 0;
@@ -107,6 +109,71 @@ const rt = fromScenario(JSON.parse(JSON.stringify(toScenario(EXAMPLE, "1.0.0")))
 check("Scenario export → import round-trip", JSON.stringify(rt) === JSON.stringify(compute(EXAMPLE).inputs), true);
 check("CSV has header + t0 + 48 months", toCSV(ex).trim().split("\n").length, 50, 0);
 
+
+console.log("— v1.1.0: Buyer's Stamp Duty tiers (IRAS, on/after 15 Feb 2023)");
+check("BSD S$180,000 (1% band)", bsd(180000), 1800, 0);
+check("BSD S$360,000", bsd(360000), 5400, 0);
+check("BSD S$1,000,000", bsd(1000000), 24600, 0);
+check("BSD S$1,500,000", bsd(1500000), 44600, 0);
+check("BSD S$2,000,000", bsd(2000000), 69600, 0);
+check("BSD S$2,500,000", bsd(2500000), 94600, 0);
+check("BSD S$3,000,000", bsd(3000000), 119600, 0);
+check("BSD S$4,000,000 (6% above 3m)", bsd(4000000), 179600, 0);
+check("BSD minimum S$1", bsd(50), 1, 0);
+check("BSD of 0", bsd(0), 0, 0);
+
+console.log("— v1.1.0: Budget for your next home");
+{
+  const funds = 700000, legal = 3000, ltv = 75;
+  const m = maxAffordable(funds, ltv, legal);
+  const spent = (P) => P * 0.25 + bsd(P) + legal;
+  check("Max price: converges quickly (< 60 halvings)", m.iterations < 60, true);
+  check("Max price: spends all funds (within S$1)", spent(m.price), funds, 1);
+  check("Max price: S$2 more is unaffordable", spent(m.price + 2) > funds, true);
+  check("Max price: leftover reported ≈ 0", m.leftover, 0, 1);
+  check("Max price equation P = (funds − BSD(P) − legal) / (1 − LTV)", m.price, (funds - bsd(m.price) - legal) / 0.25, 1);
+  check("Max price with no funds is 0", maxAffordable(1000, 75, 3000).price, 0, 0);
+  const lo = maxAffordable(funds, 50, legal), hi = maxAffordable(funds, 75, legal);
+  check("Higher LTV allows a higher price", hi.price > lo.price, true);
+  const row = budgetFor(2000000, funds, 75, 3000);
+  check("Budget row: BSD", row.bsd, 69600, 0);
+  check("Budget row: downpayment 25%", row.downpayment, 500000, 1e-6);
+  check("Budget row: minimum cash 5%", row.minCash, 100000, 1e-6);
+  check("Budget row: rest cash-or-CPF", row.restCashOrCpf, 400000, 1e-6);
+  check("Budget row: left over = funds − dp − BSD − legal", row.leftover, 700000 - 500000 - 69600 - 3000, 1e-6);
+  check("Budget row: old flat 4% + legal", row.oldFlatTotal, 83000, 1e-6);
+  check("Budget row: shortfall is negative", budgetFor(3000000, funds, 75, 3000).leftover < 0, true);
+  // the old sheet's method: P = (funds − (4% × highest tier price + legal)) / (1 − LTV)
+  check("Sheet-style max (generic funds)", sheetStyleMax(700000, 75, 3000000, 3000), 4 * (700000 - 123000), 1e-6);
+  check("compute() budget funds = cash in hand + CPF refund", ex.budget.funds, ex.cashInHand + ex.cpf.refund, 1e-6);
+  check("compute() budget has 3 default targets", ex.budget.rows.length, 3, 0);
+  check("Blank target price is skipped", compute({ ...EXAMPLE, budgetP2: "", budgetP3: "" }).budget.rows.length, 1, 0);
+}
+
+console.log("— v1.1.0: returns");
+check("Cash invested components sum to the total", ex.components.reduce((a, c) => a + c.amount, 0), ex.totalCash, 1e-6);
+check("Headline compounded return = (cash in hand ÷ cash invested)^(1/n) − 1", ex.cashCagr, Math.pow(ex.cashInHand / ex.totalCash, 1 / ex.hold.years) - 1, 1e-12);
+check("Simple average = profit ÷ cash invested ÷ n", ex.simpleAvg, ex.netProfit / ex.totalCash / ex.hold.years, 1e-12);
+check("Example simple average by hand (−28,735.34 ÷ 240,780 ÷ 4)", ex.simpleAvg, -28735.34 / 240780 / (1461 / 365.25), 1e-6);
+
+console.log("— v1.1.0: release hygiene");
+{
+  const ver = fs.readFileSync("./version.js", "utf8"), sw = fs.readFileSync("./sw.js", "utf8");
+  check("version.js is 1.1.0", /APP_VERSION = "1\.1\.0"/.test(ver), true);
+  check("service-worker cache name derives from version.js", /"propcalc-" \+ self\.APP_VERSION/.test(sw) && /importScripts\("\.\/version\.js"\)/.test(sw), true);
+  check("service worker skipWaiting + clients.claim", /skipWaiting\(\)/.test(sw) && /clients\.claim\(\)/.test(sw), true);
+  const missing = fs.readdirSync(".").filter((f) => f.endsWith(".js") && !["test.js", "sw.js"].includes(f) && !sw.includes(`"./${f}"`));
+  check("every app script is pre-cached by the service worker", missing.join(",") || "none", "none");
+  const banned = /\b(XIRR|CAGR|SSD|BSD|MCST|OTP|S&P|psf|LTV|OA|AV|CSV|JSON)\b/;
+  const html = fs.readFileSync("./index.html", "utf8").replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ");
+  check("index.html text has no unexplained abbreviations", (html.match(banned) || ["none"])[0], "none");
+  const csvHead = toCSV(ex).split("\n")[0];
+  check("CSV headers have no unexplained abbreviations", (csvHead.match(banned) || ["none"])[0], "none");
+  const infoText = Object.entries(INFO).filter(([k, v]) => banned.test(v.replace("the XIRR function in Excel", "")) ).map(([k]) => k);
+  check("ⓘ explainers have no unexplained abbreviations", infoText.join(",") || "none", "none");
+  check("every input has a ⓘ explainer", Object.keys(EXAMPLE).filter((k) => !INFO[k]).join(",") || "none", "none");
+}
+
 console.log("— Spec §2.6 regression (private scenario + targets, both outside the repo)");
 const path = process.env.SCENARIO || "/workspace/steve/property-calculator/my-scenario.json";
 const expPath = process.env.SCENARIO_EXPECTED || path.replace(/\.json$/, ".expected.json");
@@ -123,6 +190,17 @@ if (!fs.existsSync(path) || !fs.existsSync(expPath)) {
   for (const [k, w] of Object.entries(E.rates)) check(`§2.6 ${k}`, got[k], w, PP);
   check("App-default timing (Jan tax, quarterly MCST): totals unchanged", rDef.netProfit, r.netProfit, 1e-6);
   console.log(`INFO  XIRR, reference timing: ${(r.xirr * 100).toFixed(4)}%   app-default timing (tax each January, MCST quarterly in advance): ${(rDef.xirr * 100).toFixed(4)}%`);
+  if (E.sheet) {
+    const S = E.sheet, b = S.N17base;
+    const base = b.E4 + b.G4 + b.H4 + b.I4 + b.E10 + b.F10 + b.G10 + b.H10;
+    check("Sheet N17 reproduced: N16 ÷ (initial outlay + upkeep) ÷ years", S.N16 / base / S.K5, S.N17, 1e-9);
+    check("Sheet P15 reproduced: 4 × (N14 + N15 − S12), within S$1", sheetStyleMax(S.N14 + S.N15, 75, S.topTierPrice, 3000), S.P15, S.P15 > 0 ? 1 : 1);
+    check("Corrected workbook C20 (simple average) = ours", r.simpleAvg, S.correctedC20, 1e-6);
+    check("Our cash invested = corrected workbook C44", r.totalCash, S.correctedC44, S1);
+    console.log(`INFO  N17 base in the ORIGINAL sheet = ${base.toFixed(2)}; ours = ${r.totalCash.toFixed(2)}; difference ${(base - r.totalCash).toFixed(2)} (= property tax over-counted by ${(b.G10 - r.totals.tax).toFixed(2)} + CPF-paid instalments of ${b.H10} counted as cash)`);
+    console.log(`INFO  N17 (original) ${(S.N17 * 100).toFixed(4)}%  vs ours simple average ${(r.simpleAvg * 100).toFixed(4)}%  vs compounded ${(r.cashCagr * 100).toFixed(4)}%`);
+    console.log(`INFO  P15 (sheet) ${S.P15.toFixed(2)}; app max affordable ${r.budget.max.price.toFixed(2)} with funds ${r.budget.funds.toFixed(2)}`);
+  }
   if (E.workbookFlows && fs.existsSync(E.workbookFlows)) {
     const W = JSON.parse(fs.readFileSync(E.workbookFlows, "utf8"));
     const wx = xirr(W.flows.map(([d, a]) => ({ date: parseISO(d), amount: a })));

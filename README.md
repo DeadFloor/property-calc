@@ -19,6 +19,12 @@ Planning model, not tax or legal advice.
 - **CSV cash flows** downloads the monthly schedule and the XIRR cash-flow column.
 - Installable as a PWA; works offline after the first visit.
 
+## What's new in 1.1.0
+
+- Plain-language labels everywhere, each with an ⓘ button that opens a one-line explanation.
+- Returns: headline "Yearly return on your cash (compounded)", beside the timing-adjusted return and the simple average from the old spreadsheet, with a "How this is calculated" box listing every cost counted as cash invested.
+- New "Budget for your next home" section: Buyer's Stamp Duty on IRAS tiers, downpayment split, left over or shortfall, and the highest price you could afford.
+
 ## Model notes
 
 - IRAS tables (BSD, SSD, property tax) live in `rates.js` with their effective dates.
