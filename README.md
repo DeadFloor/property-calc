@@ -41,3 +41,7 @@ Optional private regression: `SCENARIO=/path/to/your-scenario.json node test.js`
 `privacy-check.sh` scans the repo against a private pattern list before every push.
 
 Bump `version.js` on every release: the service-worker cache name derives from it, and new versions activate immediately.
+
+## Credits
+
+IBM Plex Sans and IBM Plex Mono © IBM Corp., used under the SIL Open Font License 1.1.
